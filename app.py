@@ -1,5 +1,6 @@
 
 import streamlit as st
+from strategy import load_data, run_strategy
 
 # Page configuration
 
@@ -8,6 +9,12 @@ st.set_page_config(
     page_icon="📈",
     layout="wide"
 )
+
+# Cache historical financial data
+
+@st.cache_data(show_spinner=False)
+def get_historical_data():
+    return load_data()
 
 # Application introduction
 
@@ -74,7 +81,35 @@ if run:
     st.write("Number of stocks:", n_long)
     st.write("Transaction cost:", transaction_cost_pct, "%")
 
-    st.info("Parameters submitted. Financial model not connected yet.")
+    
+    try:
+
+        with st.spinner("Loading historical financial data..."):
+            historical = get_historical_data()
+
+        with st.spinner("Calculating portfolio performance..."):
+
+            output = run_strategy(
+                historical,
+                lookback=lookback,
+                rebalance_days=rebalance_days,
+                n_long=n_long,
+                transaction_cost=transaction_cost
+            )
+
+        st.success("Backtest completed successfully!")
+
+        st.subheader("Cumulative Portfolio Performance")
+
+        st.line_chart(output["cum"])
+
+        st.subheader("Performance Comparison")
+
+        st.dataframe(output["table_perf"])
+
+    except Exception as error:
+
+        st.error(f"Backtest could not be completed: {error}")
 
 else:
 
