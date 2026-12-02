@@ -1,0 +1,15 @@
+
+[theme]
+base = "light"
+primaryColor = "#244B79"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F5F9"
+textColor = "#10243B"
+font = "sans-serif"
+
+# base: Uses a light theme
+# primaryColor: Changes sliders, tabs and interactive highlights
+# backgroundColor: Sets the main page background
+# secondaryBackgroundColor: Changes the sidebar and secondary surfaces
+# textColor: Sets the main text colour
+# font: Uses a clean, modern font
