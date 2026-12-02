@@ -1,5 +1,7 @@
-
 import streamlit as st
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+
 from strategy import load_data, run_strategy
 
 # Page configuration
@@ -97,15 +99,178 @@ if run:
                 transaction_cost=transaction_cost
             )
 
+        
         st.success("Backtest completed successfully!")
 
-        st.subheader("Cumulative Portfolio Performance")
+        # Key performance indicators
 
-        st.line_chart(output["cum"])
+        st.subheader("Portfolio Overview")
 
-        st.subheader("Performance Comparison")
+        perf = output["perf"]
 
-        st.dataframe(output["table_perf"])
+        col1, col2, col3, col4 = st.columns(4)
+
+        col1.metric(
+            "Annualized Return",
+            f"{perf.loc['Annualized average return', 'Strategy']:.2%}",
+            delta=f"{100 * (perf.loc['Annualized average return', 'Strategy'] - perf.loc['Annualized average return', 'Benchmark']):+.2f} pp"
+        )
+
+        col2.metric(
+            "Annualized Volatility",
+            f"{perf.loc['Annualized volatility', 'Strategy']:.2%}",
+            delta=f"{100 * (perf.loc['Annualized volatility', 'Strategy'] - perf.loc['Annualized volatility', 'Benchmark']):+.2f} pp",
+            delta_color="inverse"
+        )
+
+        col3.metric(
+            "Sharpe Ratio",
+            f"{perf.loc['Sharpe ratio', 'Strategy']:.2f}",
+            delta=f"{perf.loc['Sharpe ratio', 'Strategy'] - perf.loc['Sharpe ratio', 'Benchmark']:+.2f}"
+        )
+
+        col4.metric(
+            "Maximum Drawdown",
+            f"{perf.loc['Maximum drawdown', 'Strategy']:.2%}",
+            delta=f"{100 * (perf.loc['Maximum drawdown', 'Strategy'] - perf.loc['Maximum drawdown', 'Benchmark']):+.2f} pp"
+        )
+
+        st.caption("Changes shown relative to the S&P 500 Total Return Index. pp = percentage points.")
+
+        st.divider()
+
+        # Organize results into tabs
+
+        tab1, tab2, tab3 = st.tabs([
+            "Performance",
+            "Risk Analysis",
+            "Annual Returns"
+        ])
+
+        # Tab 1: Performance
+
+        with tab1:
+
+            st.subheader("Growth of $1 Invested")
+
+            cum = output["cum"]
+
+            fig, ax = plt.subplots(figsize=(12, 5))
+
+            ax.plot(
+                cum.index,
+                cum["Strategy"],
+                label="Momentum Strategy",
+                color="#244B79",
+                linewidth=2
+            )
+
+            ax.plot(
+                cum.index,
+                cum["Benchmark"],
+                label="S&P 500 Total Return",
+                color="#94A3B8",
+                linewidth=2
+            )
+
+            ax.axhline(
+                1,
+                color="grey",
+                linestyle="--",
+                linewidth=0.8
+            )
+
+            ax.set_xlabel("Year")
+            ax.set_ylabel("Value of $1 invested")
+
+            ax.xaxis.set_major_locator(mdates.YearLocator())
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+
+            ax.grid(alpha=0.2)
+            ax.legend(frameon=False)
+
+            ax.spines["top"].set_visible(False)
+            ax.spines["right"].set_visible(False)
+
+            fig.tight_layout()
+
+            st.pyplot(fig)
+            plt.close(fig)
+
+            st.subheader("Performance Comparison")
+
+            st.dataframe(output["table_perf"])
+
+        # Tab 2: Risk Analysis
+
+        with tab2:
+
+            st.subheader("Portfolio Drawdown")
+
+            st.caption(
+                "Percentage decline from the previous "
+                "portfolio peak."
+            )
+
+            st.line_chart(output["dd"] * 100)
+
+            st.subheader("Rolling 12-Month Outperformance")
+
+            st.caption(
+                "Strategy return minus benchmark return, "
+                "in percentage points."
+            )
+
+            st.line_chart(output["roll_active"] * 100)
+
+        # Tab 3: Annual Returns
+
+        with tab3:
+
+            st.subheader("Annual Performance Comparison")
+
+            yearly = output["yearly"]
+
+            fig, ax = plt.subplots(figsize=(12, 5))
+
+            (yearly[["Strategy", "Benchmark"]] * 100).plot(
+                kind="bar",
+                ax=ax,
+                color=["#244B79", "#94A3B8"],
+                width=0.75
+            )
+
+            ax.set_ylabel("Return (%)")
+            ax.set_xlabel("Year")
+            ax.axhline(0, color="grey", linewidth=0.8)
+            ax.grid(axis="y", alpha=0.2)
+            ax.tick_params(axis="x", rotation=0)
+            ax.legend(frameon=False)
+
+            ax.spines["top"].set_visible(False)
+            ax.spines["right"].set_visible(False)
+
+            fig.tight_layout()
+
+            st.pyplot(fig)
+            plt.close(fig)
+
+            st.dataframe(
+                yearly.apply(
+                    lambda column: column.map(
+                        lambda value: f"{value:.2%}"
+                    )
+                )
+            )
+
+        st.divider()
+
+        st.caption(
+            "Historical performance does not guarantee "
+            "future results. This application is intended "
+            "for educational purposes."
+        )
+
 
     except Exception as error:
 
