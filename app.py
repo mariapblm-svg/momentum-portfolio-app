@@ -107,14 +107,17 @@ if run:
         st.subheader("Portfolio Overview")
 
         perf = output["perf"]
+        # Retrieves the numerical performance table from strategy.py.
 
         col1, col2, col3, col4 = st.columns(4)
+        # Divides the available space into four columns so that our performance indicators appear next to one another instead of vertically.
 
         col1.metric(
             "Annualized Return",
             f"{perf.loc['Annualized average return', 'Strategy']:.2%}",
             delta=f"{100 * (perf.loc['Annualized average return', 'Strategy'] - perf.loc['Annualized average return', 'Benchmark']):+.2f} pp"
         )
+        # Retrieves a specific value from that table, using the row and column names.
 
         col2.metric(
             "Annualized Volatility",
@@ -122,6 +125,7 @@ if run:
             delta=f"{100 * (perf.loc['Annualized volatility', 'Strategy'] - perf.loc['Annualized volatility', 'Benchmark']):+.2f} pp",
             delta_color="inverse"
         )
+        # delta_color="inverse": For volatility, higher values indicate higher risk, so an increase relative to the benchmark is displayed in red rather than green.
 
         col3.metric(
             "Sharpe Ratio",
@@ -146,6 +150,7 @@ if run:
             "Risk Analysis",
             "Annual Returns"
         ])
+        # Organizes the results without making the investor scroll through one extremely long page.
 
         # Tab 1: Performance
 
