@@ -34,9 +34,97 @@ st.caption(
     "Benchmark: S&P 500 Total Return Index"
 )
 
+# Investment strategy explanation
+
+with st.expander("About the Investment Strategy"):
+
+    st.markdown("""
+    ### Investment Objective
+
+    The strategy aims to outperform the S&P 500 Total
+    Return Index after transaction costs.
+
+    ### Target Investor
+
+    US defined-benefit pension funds seeking a satellite
+    allocation of up to 5% of their equity assets,
+    alongside a passive S&P 500 mandate.
+
+    The strategy is intended for investors with a
+    long-term investment horizon of at least five years
+    who can tolerate tracking error and drawdowns.
+
+    ### Investment Methodology
+
+    1. Identify eligible stocks using historical
+       S&P 500 membership.
+    2. Calculate volatility-adjusted momentum scores.
+    3. Select the highest-scoring eligible stocks.
+    4. Assign equal target weights.
+    5. Execute scheduled trades at the following
+       trading day's opening prices.
+    6. Repeat at each scheduled rebalancing date.
+    """)
+
+    st.latex(
+        r"M_{i,t} = "
+        r"\frac{P_{i,t}/SMA_{i,t}-1}"
+        r"{\sigma_{i,t}\sqrt{252}}"
+    )
+
+    st.caption(
+        "Momentum measures the price relative to its "
+        "trailing moving average, adjusted for "
+        "annualized historical volatility."
+    )
+
+    st.markdown("""
+    ### Portfolio Constraints
+
+    - Long-only equity positions.
+    - No borrowing, leverage or short selling.
+    - Equal target weights at rebalancing.
+    - Initial portfolio value of $100,000.
+    - Base currency: USD.
+    - Cash earns no interest.
+    - Transaction costs applied to purchases and sales.
+    """)
+
 # Sidebar
 
+# st.session_state: allows to remember information between reruns
+
 st.sidebar.header("Strategy Parameters")
+
+# Original strategy assumptions
+
+defaults = {
+    "lookback": 140,
+    "rebalance_days": 21,
+    "n_long": 5,
+    "transaction_cost_pct": 0.1
+}
+
+# Initialize the parameter values
+
+for key, value in defaults.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
+
+# Reset function
+
+def reset_parameters():
+    for key, value in defaults.items():
+        st.session_state[key] = value
+
+# Rebalancing frequency labels
+
+frequency_labels = {
+    5: "5 days - Weekly",
+    21: "21 days - Monthly",
+    63: "63 days - Quarterly",
+    126: "126 days - Semi-annually"
+}
 
 with st.sidebar.form("strategy_settings"):
 
@@ -44,33 +132,53 @@ with st.sidebar.form("strategy_settings"):
         "Lookback period (trading days)",
         min_value=21,
         max_value=252,
-        value=140
+        key="lookback",
+        help="Historical trading days used to calculate momentum and volatility."
     )
 
     rebalance_days = st.selectbox(
-        "Rebalancing frequency (trading days)",
+        "Rebalancing frequency",
         options=[5, 21, 63, 126],
-        index=1
+        format_func=lambda x: frequency_labels[x],
+        key="rebalance_days",
+        help="Number of trading days between scheduled portfolio adjustments."
     )
 
     n_long = st.slider(
         "Number of stocks",
         min_value=1,
         max_value=30,
-        value=5
+        key="n_long",
+        help="Number of highest-scoring eligible stocks selected at each rebalance."
     )
 
     transaction_cost_pct = st.slider(
         "Transaction cost (%)",
         min_value=0.0,
         max_value=0.5,
-        value=0.1,
-        step=0.05
+        step=0.05,
+        key="transaction_cost_pct",
+        help="Percentage fee applied to the traded value of every purchase and sale."
     )
 
     transaction_cost = transaction_cost_pct / 100
 
-    run = st.form_submit_button("Run Backtest")
+    run = st.form_submit_button(
+        "Run Backtest",
+        type="primary"
+    )
+
+    st.form_submit_button(
+        "Reset to Original Strategy",
+        on_click=reset_parameters
+    )
+
+st.sidebar.caption(
+    "Original strategy: 140-day lookback, "
+    "monthly rebalancing, 5 stocks and "
+    "0.10% transaction costs."
+)
+
 
 # Display selected parameters
 
@@ -85,8 +193,8 @@ if run:
 
     a2.metric("Rebalancing", f"{rebalance_days} days")
 
-    a3.metric("Portfolio Holdings", n_long)
-
+    a3.metric("Target Holdings", n_long)
+    
     a4.metric("Transaction Cost", f"{transaction_cost_pct:.2f}%")
 
     st.caption(
@@ -156,10 +264,11 @@ if run:
 
         # Organize results into tabs
 
-        tab1, tab2, tab3 = st.tabs([
+        tab1, tab2, tab3, tab4 = st.tabs([
             "Performance",
             "Risk Analysis",
-            "Annual Returns"
+            "Annual Returns",
+            "Data & Limitations"
         ])
         # Organizes the results without making the investor scroll through one extremely long page.
 
@@ -207,6 +316,7 @@ if run:
 
             ax.spines["top"].set_visible(False)
             ax.spines["right"].set_visible(False)
+            ax.set_xlim(cum.index.min(), cum.index.max())
 
             fig.tight_layout()
 
@@ -216,6 +326,64 @@ if run:
             st.subheader("Performance Comparison")
 
             st.dataframe(output["table_perf"])
+            
+            with st.expander("Understanding the Performance Measures"):
+
+                st.markdown("""
+                **Annualized Average Return**
+
+                Average daily return scaled to 252
+                trading days.
+
+                **Compound Annual Growth Rate (CAGR)**
+
+                Constant annual growth rate that
+                reproduces the final portfolio value.
+
+                **Annualized Volatility**
+
+                Measures the variability of returns.
+                Higher volatility indicates greater
+                uncertainty.
+
+                **Sharpe Ratio**
+
+                Excess return over the risk-free rate
+                per unit of excess-return volatility.
+
+                **Beta**
+
+                Measures the strategy's sensitivity
+                to benchmark movements.
+
+                **Alpha**
+
+                Annualized regression intercept after
+                controlling for exposure to the benchmark.
+
+                **Alpha t-statistic**
+
+                Measures the statistical evidence that
+                alpha differs from zero. An absolute
+                value around 1.96 is commonly used as
+                an approximate 5% significance threshold.
+
+                **Tracking Error**
+
+                Annualized volatility of the difference
+                between strategy and benchmark returns.
+
+                **Information Ratio**
+
+                Annualized active return per unit
+                of tracking error.
+
+                **Maximum Drawdown**
+
+                Largest percentage decline from a
+                previous portfolio peak.
+                """)
+
 
         
         # Tab 2: Risk Analysis
@@ -369,6 +537,95 @@ if run:
                     )
                 )
             )
+        
+        # Tab 4: Data and Limitations
+
+        with tab4:
+
+            st.subheader("Data Sources")
+
+            st.markdown("""
+            | Data | Source |
+            |---|---|
+            | Adjusted stock prices | Yahoo Finance |
+            | Benchmark | S&P 500 Total Return Index |
+            | Historical membership | Historical S&P 500 snapshots |
+            | Risk-free rate | FRED - 3-month US Treasury bill |
+
+            Historical prices are adjusted for dividends
+            and stock splits. All calculations use daily
+            observations in US dollars.
+            """)
+
+            st.subheader("Data Quality Diagnostics")
+
+            diagnostics = output["diagnostics"]
+
+            formatted_diagnostics = {}
+
+            for key, value in diagnostics.items():
+
+                if "coverage" in key.lower():
+                    formatted_diagnostics[key] = f"{value:.2%}"
+
+                else:
+                    formatted_diagnostics[key] = str(value)
+
+            st.table(formatted_diagnostics)
+
+            st.caption(
+                "Coverage measures the proportion of the "
+                "annual investment universe with valid "
+                "and eligible momentum scores at signal dates."
+            )
+
+            st.subheader("Strategy Limitations")
+
+            st.markdown("""
+            **Concentration Risk**
+
+            A small number of holdings increases
+            exposure to company-specific risks.
+
+            **Momentum Reversal Risk**
+
+            Previously strong-performing stocks can
+            experience sudden trend reversals.
+
+            **Residual Survivorship Bias**
+
+            Historical membership reduces survivorship
+            bias, but unavailable delisted securities
+            and historical ticker changes may still
+            affect the results.
+
+            **Missing Price Assumptions**
+
+            If a held stock has no closing price,
+            liquidation is simulated at its previous
+            closing price. Actual proceeds may differ.
+
+            **Implementation Risk**
+
+            The model assumes fractional adjusted-price
+            units, immediate reinvestment of sale
+            proceeds and proportional transaction costs.
+            Actual execution costs and market impact
+            may differ.
+
+            **Historical Performance**
+
+            Results depend on the selected historical
+            period and investment assumptions.
+            Past performance does not guarantee
+            future results.
+            """)
+
+            st.warning(
+                "This is a historical simulation, "
+                "not a forecast or investment recommendation."
+            )
+
 
         st.divider()
 
