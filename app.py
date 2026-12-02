@@ -163,12 +163,12 @@ with st.sidebar.form("strategy_settings"):
 
     transaction_cost = transaction_cost_pct / 100
 
-        compare_original = st.checkbox(
+    compare_original = st.checkbox(
         "Compare with original strategy",
         value=True,
         help="Compare the selected assumptions with the original Group BY strategy."
     )
-    
+
     run = st.form_submit_button(
         "Run Backtest",
         type="primary"
@@ -178,6 +178,7 @@ with st.sidebar.form("strategy_settings"):
         "Reset to Original Strategy",
         on_click=reset_parameters
     )
+
 
 st.sidebar.caption(
     "Original strategy: 140-day lookback, "
