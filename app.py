@@ -163,6 +163,12 @@ with st.sidebar.form("strategy_settings"):
 
     transaction_cost = transaction_cost_pct / 100
 
+        compare_original = st.checkbox(
+        "Compare with original strategy",
+        value=True,
+        help="Compare the selected assumptions with the original Group BY strategy."
+    )
+    
     run = st.form_submit_button(
         "Run Backtest",
         type="primary"
@@ -264,11 +270,12 @@ if run:
 
         # Organize results into tabs
 
-        tab1, tab2, tab3, tab4 = st.tabs([
+        tab1, tab2, tab3, tab4, tab5 = st.tabs([
             "Performance",
             "Risk Analysis",
             "Annual Returns",
-            "Data & Limitations"
+            "Data & Limitations",
+            "Scenario Comparison"
         ])
         # Organizes the results without making the investor scroll through one extremely long page.
 
@@ -627,6 +634,259 @@ if run:
             )
 
 
+        
+        # Tab 5: Scenario Comparison
+
+        with tab5:
+
+            st.subheader("Strategy Sensitivity Analysis")
+
+            st.write(
+                "Compare your selected investment assumptions "
+                "with the original Group BY strategy and "
+                "the S&P 500 Total Return Index."
+            )
+
+            if not compare_original:
+
+                st.info(
+                    "Enable 'Compare with original strategy' "
+                    "in the sidebar and run the backtest again."
+                )
+
+            else:
+
+                try:
+
+                    # Check whether the original settings
+                    # are already selected.
+
+                    is_original = (
+                        lookback == defaults["lookback"]
+                        and rebalance_days == defaults["rebalance_days"]
+                        and n_long == defaults["n_long"]
+                        and abs(
+                            transaction_cost_pct
+                            - defaults["transaction_cost_pct"]
+                        ) < 1e-8
+                    )
+
+                    # Avoid repeating identical calculations.
+
+                    if is_original:
+
+                        original = output
+
+                        st.info(
+                            "You are currently using the original "
+                            "strategy assumptions. Change a parameter "
+                            "to explore an alternative scenario."
+                        )
+
+                    else:
+
+                        with st.spinner(
+                            "Calculating original strategy..."
+                        ):
+
+                            original = run_strategy(
+                                historical,
+                                lookback=defaults["lookback"],
+                                rebalance_days=defaults["rebalance_days"],
+                                n_long=defaults["n_long"],
+                                transaction_cost=(
+                                    defaults["transaction_cost_pct"] / 100
+                                )
+                            )
+
+                    # Compare investment assumptions
+
+                    st.subheader("Investment Assumptions")
+
+                    st.table({
+                        "Parameter": [
+                            "Lookback period",
+                            "Rebalancing frequency",
+                            "Number of stocks",
+                            "Transaction cost",
+                            "Target weight per stock"
+                        ],
+                        "Original Strategy": [
+                            f"{defaults['lookback']} days",
+                            f"{defaults['rebalance_days']} days",
+                            str(defaults["n_long"]),
+                            f"{defaults['transaction_cost_pct']:.2f}%",
+                            f"{1 / defaults['n_long']:.2%}"
+                        ],
+                        "Selected Strategy": [
+                            f"{lookback} days",
+                            f"{rebalance_days} days",
+                            str(n_long),
+                            f"{transaction_cost_pct:.2f}%",
+                            f"{1 / n_long:.2%}"
+                        ]
+                    })
+
+                    # Compare cumulative performance
+
+                    st.subheader("Cumulative Performance Comparison")
+
+                    original_cum = original["cum"]
+                    selected_cum = output["cum"]
+
+                    fig, ax = plt.subplots(figsize=(12, 5))
+
+                    ax.plot(
+                        original_cum.index,
+                        original_cum["Strategy"],
+                        label="Original Strategy",
+                        color="#244B79",
+                        linewidth=2
+                    )
+
+                    ax.plot(
+                        selected_cum.index,
+                        selected_cum["Strategy"],
+                        label="Selected Strategy",
+                        color="#0D9488",
+                        linewidth=2,
+                        linestyle="--"
+                    )
+
+                    ax.plot(
+                        selected_cum.index,
+                        selected_cum["Benchmark"],
+                        label="S&P 500 Total Return",
+                        color="#94A3B8",
+                        linewidth=2
+                    )
+
+                    ax.axhline(
+                        1,
+                        color="grey",
+                        linestyle="--",
+                        linewidth=0.8
+                    )
+
+                    ax.set_xlabel("Year")
+                    ax.set_ylabel("Value of $1 invested")
+
+                    ax.xaxis.set_major_locator(
+                        mdates.YearLocator()
+                    )
+
+                    ax.xaxis.set_major_formatter(
+                        mdates.DateFormatter("%Y")
+                    )
+
+                    ax.set_xlim(
+                        selected_cum.index.min(),
+                        selected_cum.index.max()
+                    )
+
+                    ax.grid(alpha=0.2)
+                    ax.legend(frameon=False)
+
+                    ax.spines["top"].set_visible(False)
+                    ax.spines["right"].set_visible(False)
+
+                    fig.tight_layout()
+
+                    st.pyplot(fig)
+                    plt.close(fig)
+
+                    # Compare performance measures
+
+                    st.subheader("Performance Comparison")
+
+                    comparison = original["table_perf"][
+                        ["Strategy", "Benchmark"]
+                    ].copy()
+
+                    comparison = comparison.rename(
+                        columns={
+                            "Strategy": "Original Strategy"
+                        }
+                    )
+
+                    comparison.insert(
+                        1,
+                        "Selected Strategy",
+                        output["table_perf"]["Strategy"]
+                    )
+
+                    st.dataframe(comparison)
+
+                    # Highlight differences between strategies
+
+                    st.subheader("Impact of Changing Assumptions")
+
+                    original_perf = original["perf"]
+                    selected_perf = output["perf"]
+
+                    return_change = (
+                        selected_perf.loc[
+                            "Annualized average return", "Strategy"
+                        ]
+                        - original_perf.loc[
+                            "Annualized average return", "Strategy"
+                        ]
+                    )
+
+                    volatility_change = (
+                        selected_perf.loc[
+                            "Annualized volatility", "Strategy"
+                        ]
+                        - original_perf.loc[
+                            "Annualized volatility", "Strategy"
+                        ]
+                    )
+
+                    sharpe_change = (
+                        selected_perf.loc[
+                            "Sharpe ratio", "Strategy"
+                        ]
+                        - original_perf.loc[
+                            "Sharpe ratio", "Strategy"
+                        ]
+                    )
+
+                    c1, c2, c3 = st.columns(3)
+
+                    c1.metric(
+                        "Change in Annualized Return",
+                        f"{return_change * 100:+.2f} pp"
+                    )
+
+                    c2.metric(
+                        "Change in Volatility",
+                        f"{volatility_change * 100:+.2f} pp"
+                    )
+
+                    c3.metric(
+                        "Change in Sharpe Ratio",
+                        f"{sharpe_change:+.2f}"
+                    )
+
+                    st.caption(
+                        "Differences are calculated as the "
+                        "selected strategy minus the original "
+                        "strategy. Both use the same historical data."
+                    )
+
+                    st.info(
+                        "Sensitivity analysis illustrates historical "
+                        "risk-return trade-offs. It should not be "
+                        "used solely to select the parameters that "
+                        "performed best in the past."
+                    )
+
+                except Exception as error:
+
+                    st.error(
+                        f"Scenario comparison could not be completed: {error}"
+                    )
+        
         st.divider()
 
         st.caption(
