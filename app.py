@@ -76,12 +76,23 @@ with st.sidebar.form("strategy_settings"):
 
 if run:
 
+    
     st.subheader("Selected Investment Assumptions")
 
-    st.write("Lookback period:", lookback)
-    st.write("Rebalancing frequency:", rebalance_days)
-    st.write("Number of stocks:", n_long)
-    st.write("Transaction cost:", transaction_cost_pct, "%")
+    a1, a2, a3, a4 = st.columns(4)
+
+    a1.metric("Lookback", f"{lookback} days")
+
+    a2.metric("Rebalancing", f"{rebalance_days} days")
+
+    a3.metric("Portfolio Holdings", n_long)
+
+    a4.metric("Transaction Cost", f"{transaction_cost_pct:.2f}%")
+
+    st.caption(
+        f"Equal target weight per stock: {1 / n_long:.2%} | "
+        "Long only | No leverage | USD"
+    )
 
     
     try:
@@ -206,6 +217,7 @@ if run:
 
             st.dataframe(output["table_perf"])
 
+        
         # Tab 2: Risk Analysis
 
         with tab2:
@@ -217,16 +229,106 @@ if run:
                 "portfolio peak."
             )
 
-            st.line_chart(output["dd"] * 100)
+            dd = output["dd"] * 100
+
+            fig, ax = plt.subplots(figsize=(12, 4))
+
+            ax.plot(
+                dd.index,
+                dd["Strategy"],
+                color="#244B79",
+                label="Momentum Strategy",
+                linewidth=1.5
+            )
+
+            ax.plot(
+                dd.index,
+                dd["Benchmark"],
+                color="#94A3B8",
+                label="S&P 500 Total Return",
+                linewidth=1.5
+            )
+
+            ax.set_ylabel("Drawdown (%)")
+            ax.set_xlabel("Year")
+
+            ax.xaxis.set_major_locator(mdates.YearLocator())
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+            ax.set_xlim(dd.index.min(), dd.index.max())
+
+            ax.grid(alpha=0.2)
+            ax.legend(frameon=False)
+
+            ax.spines["top"].set_visible(False)
+            ax.spines["right"].set_visible(False)
+
+            fig.tight_layout()
+
+            st.pyplot(fig)
+            plt.close(fig)
 
             st.subheader("Rolling 12-Month Outperformance")
 
             st.caption(
-                "Strategy return minus benchmark return, "
-                "in percentage points."
+                "Strategy return minus benchmark return "
+                "over the previous 252 trading days."
             )
 
-            st.line_chart(output["roll_active"] * 100)
+            active = output["roll_active"] * 100
+
+            fig, ax = plt.subplots(figsize=(12, 4))
+
+            ax.plot(
+                active.index,
+                active,
+                color="#244B79",
+                linewidth=1.5
+            )
+
+            ax.fill_between(
+                active.index,
+                active,
+                0,
+                where=(active >= 0),
+                color="#0D9488",
+                alpha=0.20,
+                interpolate=True
+            )
+
+            ax.fill_between(
+                active.index,
+                active,
+                0,
+                where=(active < 0),
+                color="#B91C1C",
+                alpha=0.15,
+                interpolate=True
+            )
+
+            ax.axhline(
+                0,
+                color="grey",
+                linestyle="--",
+                linewidth=0.8
+            )
+
+            ax.set_ylabel("Excess return (pp)")
+            ax.set_xlabel("Year")
+
+            ax.xaxis.set_major_locator(mdates.YearLocator())
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+            ax.set_xlim(active.index.min(), active.index.max())
+
+            ax.grid(alpha=0.2)
+
+            ax.spines["top"].set_visible(False)
+            ax.spines["right"].set_visible(False)
+
+            fig.tight_layout()
+
+            st.pyplot(fig)
+            plt.close(fig)
+
 
         # Tab 3: Annual Returns
 
